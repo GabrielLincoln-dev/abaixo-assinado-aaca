@@ -6,18 +6,12 @@ import './Admin.css'
 function Admin() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [code, setCode] = useState('')
   const [search, setSearch] = useState('')
 
   const [user, setUser] = useState(null)
   const [signatures, setSignatures] = useState([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
-
-  const [factorId, setFactorId] = useState('')
-  const [qrCode, setQrCode] = useState('')
-  const [secret, setSecret] = useState('')
-  const [mfaMode, setMfaMode] = useState('')
 
   async function loadSignatures() {
     setLoading(true)
@@ -54,7 +48,7 @@ function Admin() {
     setLoading(false)
   }
 
-  async function prepareMFA(currentUser) {
+  async function checkAdmin(currentUser) {
     if (currentUser?.app_metadata?.role !== 'admin') {
       setMessage('Este usuário não tem permissão de administrador.')
       await supabase.auth.signOut()
@@ -63,81 +57,7 @@ function Admin() {
     }
 
     setUser(currentUser)
-
-    const { data: factorsData, error } =
-      await supabase.auth.mfa.listFactors()
-
-    if (error) {
-      console.error(error)
-      setMessage('Erro ao consultar autenticação em duas etapas.')
-      setMfaMode('error')
-      return
-    }
-
-    const factors = factorsData.totp || []
-
-    const verifiedFactor = factors.find(
-      (factor) => factor.status === 'verified'
-    )
-
-    if (verifiedFactor) {
-      setFactorId(verifiedFactor.id)
-
-      const { data: assurance, error: assuranceError } =
-        await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-
-      if (assuranceError) {
-        setMessage('Erro ao verificar o nível de autenticação.')
-        setMfaMode('error')
-        return
-      }
-
-      if (assurance.currentLevel === 'aal2') {
-        setMfaMode('')
-        await loadSignatures()
-      } else {
-        setMfaMode('verify')
-      }
-
-      return
-    }
-
-    // Remove um cadastro TOTP pendente, se houver
-    const pendingFactor = factors.find(
-      (factor) => factor.status !== 'verified'
-    )
-
-    if (pendingFactor) {
-      const { error: removeError } =
-        await supabase.auth.mfa.unenroll({
-          factorId: pendingFactor.id
-        })
-
-      if (removeError) {
-        console.error(removeError)
-        setMessage('Não foi possível reiniciar a configuração MFA.')
-        setMfaMode('error')
-        return
-      }
-    }
-
-    const { data, error: enrollError } =
-      await supabase.auth.mfa.enroll({
-        factorType: 'totp',
-        friendlyName: 'AACA - Painel administrativo'
-      })
-
-    if (enrollError) {
-      console.error(enrollError)
-      setMessage('Erro ao configurar autenticação em duas etapas.')
-      setMfaMode('error')
-      return
-    }
-
-    setFactorId(data.id)
-    setQrCode(data.totp.qr_code)
-    setSecret(data.totp.secret)
-    setMfaMode('enroll')
+    await loadSignatures()
   }
 
   async function handleLogin(event) {
@@ -158,46 +78,7 @@ function Admin() {
       return
     }
 
-    await prepareMFA(data.user)
-  }
-
-  async function handleMFA(event) {
-    event.preventDefault()
-
-    if (!factorId || code.length !== 6) {
-      setMessage('Digite o código de seis números.')
-      return
-    }
-
-    setLoading(true)
-    setMessage('')
-
-    const { error } = await supabase.auth.mfa.challengeAndVerify({
-      factorId,
-      code
-    })
-
-    setLoading(false)
-
-    if (error) {
-      setMessage('Código inválido. Confira seu aplicativo autenticador.')
-      return
-    }
-
-    const { data: assurance } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-
-    if (assurance?.currentLevel !== 'aal2') {
-      setMessage('A autenticação em duas etapas não foi confirmada.')
-      return
-    }
-
-    setCode('')
-    setQrCode('')
-    setSecret('')
-    setMfaMode('')
-
-    await loadSignatures()
+    await checkAdmin(data.user)
   }
 
   async function handleLogout() {
@@ -205,10 +86,6 @@ function Admin() {
 
     setUser(null)
     setSignatures([])
-    setFactorId('')
-    setQrCode('')
-    setSecret('')
-    setMfaMode('')
     setMessage('')
     setEmail('')
     setPassword('')
@@ -219,7 +96,7 @@ function Admin() {
       const { data } = await supabase.auth.getSession()
 
       if (data.session) {
-        await prepareMFA(data.session.user)
+        await checkAdmin(data.session.user)
       }
     }
 
@@ -247,7 +124,6 @@ function Admin() {
     function csvValue(value) {
       let text = String(value ?? '')
 
-      // Evita que planilhas interpretem os dados como fórmulas
       if (/^[\s]*[=+\-@]/.test(text)) {
         text = "'" + text
       }
@@ -311,84 +187,6 @@ function Admin() {
           </form>
 
           {message && <p className="admin-message">{message}</p>}
-        </section>
-      </main>
-    )
-  }
-
-  if (mfaMode === 'error') {
-    return (
-      <main className="admin-page">
-        <section className="admin-login">
-          <h1>Erro de autenticação</h1>
-          <p className="admin-message">{message}</p>
-          <button onClick={handleLogout}>Sair</button>
-        </section>
-      </main>
-    )
-  }
-
-  if (mfaMode === 'enroll' || mfaMode === 'verify') {
-    return (
-      <main className="admin-page">
-        <section className="admin-login">
-          <h1>Verificação em duas etapas</h1>
-
-          {mfaMode === 'enroll' && (
-            <>
-              <p>
-                Escaneie o QR Code com seu aplicativo autenticador.
-                Depois, informe o código gerado.
-              </p>
-
-              {qrCode && (
-                <img
-                  src={qrCode}
-                  alt="QR Code de autenticação"
-                  className="admin-qr"
-                />
-              )}
-
-              <p className="admin-secret">
-                Chave de configuração: {secret}
-              </p>
-
-              <p>
-                Não compartilhe o QR Code nem a chave com outras pessoas.
-              </p>
-            </>
-          )}
-
-          {mfaMode === 'verify' && (
-            <p>
-              Abra seu aplicativo autenticador e informe o código
-              de seis números.
-            </p>
-          )}
-
-          <form onSubmit={handleMFA}>
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="Código de 6 dígitos"
-              value={code}
-              onChange={(e) =>
-                setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-              }
-              maxLength={6}
-              required
-            />
-
-            <button disabled={loading}>
-              {loading ? 'Verificando...' : 'Verificar código'}
-            </button>
-          </form>
-
-          {message && <p className="admin-message">{message}</p>}
-
-          <button className="admin-secondary" onClick={handleLogout}>
-            Sair
-          </button>
         </section>
       </main>
     )
@@ -472,3 +270,4 @@ function Admin() {
 }
 
 export default Admin
+
