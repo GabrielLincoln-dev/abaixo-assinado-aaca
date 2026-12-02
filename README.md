@@ -1,16 +1,13 @@
-# React + Vite
+# Abaixo-Assinado Online — AACA
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Plataforma desenvolvida para a Associação de Amigos do Bairro Caputera e Adjacentes (AACA), com o objetivo de permitir que moradores de Arujá registrem seu apoio à revitalização do Parque Ecológico Esther Ramos Cantizani São Bento e à destinação pública da antiga área da Fundação Casa.
 
-Currently, two official plugins are available:
+## Tecnologias utilizadas
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- **React** — construção da interface.
+- **JavaScript** — funcionalidades da aplicação.
+- **Vite** — ambiente de desenvolvimento.
+- **CSS** — estilização e responsividade.
+- **Supabase** — banco de dados e autenticação.
+- **PostgreSQL** — armazenamento das manifestações.
+- **Vercel** — hospedagem e publicação.
