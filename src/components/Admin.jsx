@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { Turnstile } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
 import './Admin.css'
 
@@ -12,6 +13,9 @@ function Admin() {
   const [signatures, setSignatures] = useState([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
+
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaKey, setCaptchaKey] = useState(0)
 
   async function loadSignatures() {
     setLoading(true)
@@ -63,18 +67,31 @@ function Admin() {
   async function handleLogin(event) {
     event.preventDefault()
 
+    if (!captchaToken) {
+      setMessage('Complete a verificação CAPTCHA.')
+      return
+    }
+
     setLoading(true)
     setMessage('')
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    })
+    const { data, error } = await supabase.auth.signInWithPassword(
+      {
+        email,
+        password
+      },
+      {
+        captchaToken
+      }
+    )
 
     setLoading(false)
+    setCaptchaToken('')
+    setCaptchaKey((prev) => prev + 1)
 
     if (error) {
-      setMessage('E-mail ou senha inválidos.')
+      console.error(error)
+      setMessage('E-mail, senha ou CAPTCHA inválidos.')
       return
     }
 
@@ -89,6 +106,8 @@ function Admin() {
     setMessage('')
     setEmail('')
     setPassword('')
+    setCaptchaToken('')
+    setCaptchaKey((prev) => prev + 1)
   }
 
   useEffect(() => {
@@ -181,7 +200,21 @@ function Admin() {
               required
             />
 
-            <button disabled={loading}>
+            <Turnstile
+              key={captchaKey}
+              siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+              onSuccess={(token) => {
+                setCaptchaToken(token)
+                setMessage('')
+              }}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => {
+                setCaptchaToken('')
+                setMessage('Erro ao carregar o CAPTCHA.')
+              }}
+            />
+
+            <button disabled={loading || !captchaToken}>
               {loading ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
@@ -270,4 +303,5 @@ function Admin() {
 }
 
 export default Admin
+
 
