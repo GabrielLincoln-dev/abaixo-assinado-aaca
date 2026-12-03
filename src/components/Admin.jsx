@@ -75,15 +75,13 @@ function Admin() {
     setLoading(true)
     setMessage('')
 
-    const { data, error } = await supabase.auth.signInWithPassword(
-      {
-        email,
-        password
-      },
-      {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: {
         captchaToken
       }
-    )
+    })
 
     setLoading(false)
     setCaptchaToken('')
